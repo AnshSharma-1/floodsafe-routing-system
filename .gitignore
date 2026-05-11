@@ -58,3 +58,5 @@ build/
 hs_err_pid*
 replay_pid*
 2021577a2f80a3bb7ac8be9094e9df24a82b9ab5
+graph-cache/
+osm/
