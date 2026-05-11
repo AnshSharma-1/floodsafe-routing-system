@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <title>FloodSafe Intelligent Routing</title>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+    <style>
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        #map {
+            height: 100vh;
+            width: 100%;
+        }
+
+        .panel {
+
+            position: absolute;
+
+            top: 15px;
+            left: 15px;
+
+            z-index: 1000;
+
+            width: 360px;
+
+            max-height: 92vh;
+
+            overflow-y: auto;
+
+            padding: 20px;
+
+            border-radius: 18px;
+
+            background: rgba(25, 25, 35, 0.75);
+
+            backdrop-filter: blur(12px);
+
+            color: white;
+
+            box-shadow:
+                0 8px 32px rgba(0,0,0,0.35);
+
+            border:
+                1px solid rgba(255,255,255,0.15);
+        }
+
+        button {
+
+            width: 100%;
+
+            padding: 12px;
+
+            border: none;
+
+            border-radius: 12px;
+
+            background:
+                linear-gradient(
+                    135deg,
+                    #2196f3,
+                    #1565c0
+                );
+
+            color: white;
+
+            cursor: pointer;
+
+            font-size: 15px;
+
+            font-weight: bold;
+
+            transition: 0.3s;
+
+            margin-top: 10px;
+        }
+
+        button:hover {
+
+            transform: scale(1.02);
+
+            opacity: 0.92;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="panel">
+
+    <h2 style="margin-top:0;">
+
+        🌊 FloodSafe AI Routing
+
+    </h2>
+
+    <p>
+        Click map:
+        <br>
+        1. Select Source
+        <br>
+        2. Select Destination
+    </p>
+
+    <button onclick="findRoute()">
+        Generate Routes
+    </button>
+
+    <button
+
+        onclick="startNewRoute()"
+
+        style="
+            background:#37474f;
+        "
+    >
+
+        ↻ New Route
+
+    </button>
+
+    <div
+
+        id="routeButtons"
+
+        style="
+            margin-top:15px;
+            display:none;
+        "
+    ></div>
+
+    <div
+
+        id="loader"
+
+        style="
+            display:none;
+            margin-top:15px;
+            text-align:center;
+            font-weight:bold;
+        "
+    >
+
+        ⏳ Calculating safest routes...
+
+    </div>
+
+    <div
+
+        id="statsPanel"
+
+        style="
+            margin-top:15px;
+            padding:12px;
+            border-radius:12px;
+            background:rgba(255,255,255,0.08);
+            border:1px solid rgba(255,255,255,0.12);
+        "
+    >
+
+        <h3 style="margin-top:0;">
+            📊 Live Statistics
+        </h3>
+
+        <div id="statsContent">
+
+            Waiting for routes...
+
+        </div>
+
+    </div>
+
+    <div
+
+        id="alertBox"
+
+        style="
+            margin-top:10px;
+            padding:10px;
+            border-radius:8px;
+            display:none;
+            font-weight:bold;
+        "
+    ></div>
+
+    <hr>
+
+    <h3>Legend</h3>
+
+    <div style="margin-top:10px;">
+
+        <div>
+            <span style="
+                display:inline-block;
+                width:20px;
+                height:4px;
+                background:blue;
+            "></span>
+
+            Shortest Route
+        </div>
+
+        <br>
+
+        <div>
+            <span style="
+                display:inline-block;
+                width:20px;
+                height:4px;
+                background:green;
+            "></span>
+
+            Safest Route
+        </div>
+
+        <br>
+
+        <div>
+            <span style="
+                display:inline-block;
+                width:20px;
+                height:4px;
+                background:orange;
+            "></span>
+
+            Balanced Route
+        </div>
+
+    </div>
+
+</div>
+
+<div id="map"></div>
+
+<script>
+
+    const map = L.map('map')
+        .setView([32.7266, 74.8570], 8);
+
+    L.tileLayer(
+
+        'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+
+        {
+            attribution:
+                '&copy; OpenStreetMap &copy; CARTO'
+        }
+
+    ).addTo(map);
+
+    let source = null;
+    let destination = null;
+
+    let sourceMarker = null;
+    let destinationMarker = null;
+
+    let currentRoutes = [];
+    let activeRouteLayer = null;
+
+    let routeStartMarker = null;
+    let routeEndMarker = null;
+
+    let floodLayers = [];
+
+    map.on('click', function(e) {
+
+        if (!source) {
+
+            source = e.latlng;
+
+            sourceMarker =
+
+                L.circleMarker(source, {
+
+                    radius: 10,
+
+                    color: "#00e676",
+
+                    fillColor: "#00e676",
+
+                    fillOpacity: 1,
+
+                    weight: 3
+
+                })
+
+                .addTo(map)
+
+                .bindPopup("📍 SOURCE")
+
+                .openPopup();
+
+        } else if (!destination) {
+
+            destination = e.latlng;
+
+            destinationMarker =
+
+                L.circleMarker(destination, {
+
+                    radius: 10,
+
+                    color: "#ff1744",
+
+                    fillColor: "#ff1744",
+
+                    fillOpacity: 1,
+
+                    weight: 3
+
+                })
+
+                .addTo(map)
+
+                .bindPopup("🏁 DESTINATION")
+
+                .openPopup();
+        }
+    });
+
+    async function findRoute() {
+
+        if (!source || !destination) {
+
+            alert(
+                "Select source and destination"
+            );
+
+            return;
+        }
+
+        document.getElementById(
+            "loader"
+        ).style.display = "block";
+
+        const response = await fetch(
+
+            '/api/routes/all',
+
+            {
+                method: 'POST',
+
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+
+                body: JSON.stringify({
+
+                    source: {
+
+                        latitude: source.lat,
+                        longitude: source.lng
+                    },
+
+                    destination: {
+
+                        latitude: destination.lat,
+                        longitude: destination.lng
+                    }
+                })
+            }
+        );
+
+        document.getElementById(
+            "loader"
+        ).style.display = "none";
+
+        if (!response.ok) {
+
+            const errorText =
+                await response.text();
+
+            alert(errorText);
+
+            return;
+        }
+
+        const data = await response.json();
+
+        currentRoutes = data.routes;
+
+        document.getElementById(
+            "routeButtons"
+        ).style.display = "block";
+
+        document.getElementById(
+            "routeButtons"
+        ).innerHTML = "";
+
+        data.routes.forEach((route, index) => {
+
+            document.getElementById(
+                "routeButtons"
+            ).innerHTML += `
+
+<button
+
+    id="route-btn-${index}"
+
+    onclick="highlightRoute(${index})"
+
+    style="
+        background:${route.color};
+        color:white;
+        font-weight:bold;
+    "
+>
+
+    ${route.routeType}
+
+</button>
+`;
+        });
+
+        updateStatistics(data);
+
+        drawRoute(0);
+
+        source = null;
+        destination = null;
+    }
+
+    function highlightRoute(index) {
+
+        drawRoute(index);
+
+        document.querySelectorAll(
+            "#routeButtons button"
+        ).forEach(btn => {
+
+            btn.style.border = "none";
+        });
+
+        document.getElementById(
+
+            `route-btn-${index}`
+
+        ).style.border =
+
+            "3px solid white";
+    }
+
+    function drawRoute(index) {
+
+        if (activeRouteLayer) {
+
+            map.removeLayer(activeRouteLayer);
+        }
+
+        if (routeStartMarker) {
+
+            map.removeLayer(routeStartMarker);
+        }
+
+        if (routeEndMarker) {
+
+            map.removeLayer(routeEndMarker);
+        }
+
+        const route =
+            currentRoutes[index];
+
+        const latlngs =
+            route.coordinates.map(
+
+                point => [point[0], point[1]]
+            );
+
+        activeRouteLayer = L.polyline(
+
+            latlngs,
+
+            {
+                color: route.color,
+
+                weight:
+
+                    route.routeType === "SAFEST"
+                        ? 8
+
+                    : route.routeType === "BALANCED"
+                        ? 6
+
+                    : 5,
+
+                dashArray:
+
+                    route.routeType === "BALANCED"
+                        ? "12,10"
+                        : null,
+
+                opacity: 1
+            }
+
+        ).addTo(map);
+
+        activeRouteLayer.bindTooltip(
+
+            `
+            <b>${route.routeType}</b>
+
+            <br>
+
+            Distance:
+            ${(route.distance / 1000).toFixed(2)} km
+
+            <br>
+
+            Risk:
+            ${route.riskScore}
+
+            <br>
+
+            Safety:
+            ${route.safetyLevel}
+            `,
+
+            {
+                sticky: true
+            }
+        );
+
+        map.fitBounds(
+            activeRouteLayer.getBounds()
+        );
+
+        const startPoint =
+            route.coordinates[0];
+
+        const endPoint =
+            route.coordinates[
+                route.coordinates.length - 1
+            ];
+
+        routeStartMarker = L.circleMarker(
+
+            [startPoint[0], startPoint[1]],
+
+            {
+                radius: 9,
+                color: "#00e676",
+                fillColor: "#00e676",
+                fillOpacity: 1,
+                weight: 3
+            }
+
+        ).addTo(map)
+
+        .bindTooltip(
+
+            "START",
+
+            {
+                permanent: true,
+                direction: "top"
+            }
+        );
+
+        routeEndMarker = L.circleMarker(
+
+            [endPoint[0], endPoint[1]],
+
+            {
+                radius: 9,
+                color: "#ff1744",
+                fillColor: "#ff1744",
+                fillOpacity: 1,
+                weight: 3
+            }
+
+        ).addTo(map)
+
+        .bindTooltip(
+
+            "DESTINATION",
+
+            {
+                permanent: true,
+                direction: "top"
+            }
+        );
+    }
+
+    function startNewRoute() {
+
+        if (activeRouteLayer) {
+
+            map.removeLayer(activeRouteLayer);
+
+            activeRouteLayer = null;
+        }
+
+        if (sourceMarker) {
+
+            map.removeLayer(sourceMarker);
+        }
+
+        if (destinationMarker) {
+
+            map.removeLayer(destinationMarker);
+        }
+
+        if (routeStartMarker) {
+
+            map.removeLayer(routeStartMarker);
+        }
+
+        if (routeEndMarker) {
+
+            map.removeLayer(routeEndMarker);
+        }
+
+        source = null;
+        destination = null;
+
+        sourceMarker = null;
+        destinationMarker = null;
+
+        routeStartMarker = null;
+        routeEndMarker = null;
+
+        currentRoutes = [];
+
+        document.getElementById(
+            "routeButtons"
+        ).innerHTML = "";
+
+        document.getElementById(
+            "routeButtons"
+        ).style.display = "none";
+
+        document.getElementById(
+            "statsContent"
+        ).innerHTML =
+            "Waiting for routes...";
+
+        document.getElementById(
+            "alertBox"
+        ).style.display = "none";
+    }
+
+    function updateStatistics(data) {
+
+        let safestRoute =
+            data.routes[0];
+
+        data.routes.forEach(route => {
+
+            if (
+                route.riskScore <
+                safestRoute.riskScore
+            ) {
+
+                safestRoute = route;
+            }
+        });
+
+        const totalRoutes =
+            data.routes.length;
+
+        const averageRisk = (
+
+            data.routes.reduce(
+
+                (sum, route) =>
+
+                    sum + route.riskScore,
+
+                0
+
+            ) / totalRoutes
+
+        ).toFixed(2);
+
+        document.getElementById(
+            "statsContent"
+        ).innerHTML = `
+
+            <b>Total Routes:</b>
+            ${totalRoutes}
+
+            <br><br>
+
+            <b>Safest Route:</b>
+            ${safestRoute.routeType}
+
+            <br><br>
+
+            <b>Lowest Risk:</b>
+            ${safestRoute.riskScore}
+
+            <br><br>
+
+            <b>Average Risk:</b>
+            ${averageRisk}
+        `;
+    }
+
+    async function loadFloodZones() {
+
+        floodLayers.forEach(layer => {
+
+            map.removeLayer(layer);
+        });
+
+        floodLayers = [];
+
+        const response =
+            await fetch(
+                '/api/flood/zones'
+            );
+
+        const zones =
+            await response.json();
+
+        zones.forEach(zone => {
+
+            let color = "green";
+
+            if (zone.severity === "HIGH") {
+
+                color = "red";
+
+            } else if (
+                zone.severity === "MEDIUM"
+            ) {
+
+                color = "orange";
+            }
+
+            const floodCircle = L.circle(
+
+                [
+                    zone.latitude,
+                    zone.longitude
+                ],
+
+                {
+                    color: color,
+
+                    fillColor: color,
+
+                    fillOpacity: 0.45,
+
+                    radius: zone.radius
+                }
+
+            ).addTo(map);
+
+            floodLayers.push(floodCircle);
+        });
+    }
+
+    loadFloodZones();
+
+</script>
+
+</body>
+
+</html>

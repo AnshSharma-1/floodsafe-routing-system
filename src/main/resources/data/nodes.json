@@ -1,0 +1,25 @@
+[
+  {
+    "id": 1,
+    "latitude": 22.5726,
+    "longitude": 88.3639
+  },
+
+  {
+    "id": 2,
+    "latitude": 22.5735,
+    "longitude": 88.3648
+  },
+
+  {
+    "id": 3,
+    "latitude": 22.5745,
+    "longitude": 88.3655
+  },
+
+  {
+    "id": 4,
+    "latitude": 22.5755,
+    "longitude": 88.3665
+  }
+]

@@ -1,0 +1,33 @@
+[
+  {
+    "source": 1,
+    "destination": 2,
+    "length": 10,
+    "riskScore": 0.1,
+    "blocked": false
+  },
+
+  {
+    "source": 2,
+    "destination": 3,
+    "length": 20,
+    "riskScore": 0.5,
+    "blocked": false
+  },
+
+  {
+    "source": 1,
+    "destination": 3,
+    "length": 50,
+    "riskScore": 0.0,
+    "blocked": false
+  },
+
+  {
+    "source": 3,
+    "destination": 4,
+    "length": 15,
+    "riskScore": 0.9,
+    "blocked": true
+  }
+]
